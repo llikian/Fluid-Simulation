@@ -5,25 +5,11 @@
 
 #pragma once
 
+#include <memory>
 #include <vector>
 #include "assets/Shader.hpp"
-#include "culling/AABB.hpp"
-#include "maths/constants.hpp"
 #include "mesh/Mesh.hpp"
-
-struct Particle {
-    Particle() = default;
-
-    explicit Particle(const Point& pos) : pos(pos) {}
-
-    Point pos;
-    Vector vel;
-    Vector vel_half;
-    Vector force;
-    Vector acceleration;
-    float mass = 1.0f;
-    float density = 0.0f;
-};
+#include "BoundingVolume.hpp"
 
 class FluidSimulation {
 public:
@@ -47,21 +33,22 @@ public:
         rho0 = 1000.0f;
         bulk = 50.0f;
 
-        box.min_point = Point(-1.0f, 0.0f, -0.3f);
-        box.max_point = Point(1.0f, 3.0f, 0.3f);
+        // bound_vol = std::make_unique<BoundingBoxAA>(Point(-1.0f, 0.0f, -0.3f), Point(1.0f, 3.0f, 0.3f));
+        bound_vol = std::make_unique<BoundingSphere>(Point(0.0f), 1.0f);
 
         restitution = 0.1f;
         friction_wall = 0.95f;
     }
 
     void update();
+
     void update_density();
     void update_force();
     void solve();
     void handle_collisions();
 
     void draw(const mat4& vp_matrix);
-    void draw_box(const mat4& vp_matrix, const Color& color);
+    void draw_bounding_volume(const mat4& vp_matrix, const Color& color);
 
     void draw_imgui_window();
 
@@ -83,7 +70,7 @@ private:
     float rho0; ///< Densité de référence
     float bulk; ///< Module de compressibilité
 
-    AABB box; ///< Boîte englobante
+    std::unique_ptr<BoundingVolume> bound_vol;
 
     float restitution;   ///< Coefficient de rebond [0=mou, 1=élastique]
     float friction_wall; ///< Atténuation tangentielle au contact du mur
@@ -91,8 +78,10 @@ private:
     // Rendering
     Shader fluid_shader;
     Shader line_mesh_shader;
+    Shader flat_shader;
 
     Mesh wireframe_cube;
+    Mesh sphere_mesh;
 
     unsigned int VAO = 0;
     unsigned int VBO = 0;

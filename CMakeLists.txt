@@ -22,7 +22,9 @@ set(LIBRARY_SOURCES
 )
 
 set(SOURCES
+    src/BoundingVolume.cpp
     src/FluidSimulation.cpp
+    src/Particle.cpp
 
     # Assets Module
     src/assets/Camera.cpp

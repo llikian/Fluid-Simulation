@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include "engine/Context.hpp"
+#include "maths/constants.hpp"
 #include "maths/transforms.hpp"
 #include "mesh/primitives.hpp"
 #include "utility/Timer.hpp"
@@ -14,11 +15,13 @@
 
 FluidSimulation::FluidSimulation()
     : fluid_shader({ "shaders/fluid/fluid.vert", "shaders/fluid/fluid.frag" }, "fluid"),
-      line_mesh_shader({ "shaders/line_mesh/line_mesh.vert", "shaders/line_mesh/line_mesh.frag" }, "line mesh") {
+      line_mesh_shader({ "shaders/line_mesh/line_mesh.vert", "shaders/line_mesh/line_mesh.frag" }, "line mesh"),
+      flat_shader({ "shaders/vertex/position_only.vert", "shaders/fragment/flat.frag" }, "flat") {
     set_defaults();
     init();
 
     create_wireframe_cube_mesh(wireframe_cube);
+    create_sphere_mesh(sphere_mesh, 16, 32);
 }
 
 FluidSimulation::~FluidSimulation() {
@@ -28,26 +31,7 @@ FluidSimulation::~FluidSimulation() {
 void FluidSimulation::init() {
     frames = 0;
 
-    Vector box_size = box.max_point - box.min_point;
-
-    std::size_t x_count = box_size.x / (2.0f * particle_radius + particle_spacing);
-    std::size_t y_count = box_size.y / (2.0f * particle_radius + particle_spacing) / 3;
-    std::size_t z_count = box_size.z / (2.0f * particle_radius + particle_spacing);
-
-    Point corner = box.min_point + Vector(particle_radius + particle_spacing);
-
-    std::cout << "Building " << x_count * y_count * z_count << " particles.\n";
-    particles.resize(x_count * y_count * z_count);
-
-    std::size_t index = 0;
-    for(std::size_t i = 0; i < x_count; ++i) {
-        for(std::size_t j = 0; j < y_count; ++j) {
-            for(std::size_t k = 0; k < z_count; ++k) {
-                particles[index] = Particle(corner + (2.0f * particle_radius + particle_spacing) * Vector(i, j, k));
-                ++index;
-            }
-        }
-    }
+    bound_vol->init_particles(particles, particle_radius, particle_spacing);
 
     update_density();
     float rho2s = 0.f, rhos = 0.f;
@@ -64,6 +48,10 @@ void FluidSimulation::init() {
 
     delete_buffers();
     make_particle_mesh();
+
+    for(Particle& p : particles) {
+        p.vel_half = p.vel + 0.5f * dt * p.acceleration;
+    }
 }
 
 void FluidSimulation::delete_buffers() {
@@ -174,17 +162,7 @@ void FluidSimulation::solve() {
 
 void FluidSimulation::handle_collisions() {
     for(Particle& p : particles) {
-        for(unsigned int j = 0; j < 3; ++j) {
-            if((p.pos[j] < box.min_point[j] && p.vel_half[j] < 0.0f) ||
-               (p.pos[j] > box.max_point[j] && p.vel_half[j] > 0.0f)) {
-                p.pos[j] = std::clamp(p.pos[j], box.min_point[j], box.max_point[j]);
-                p.vel[j] *= -restitution;
-                p.vel_half[j] *= -restitution;
-
-                p.vel *= friction_wall;
-                p.vel_half *= friction_wall;
-            }
-        }
+        bound_vol->intersect(p, restitution, friction_wall);
     }
 }
 
@@ -218,16 +196,28 @@ void FluidSimulation::draw(const mat4& vp_matrix) {
     // std::cout << "Drawing took " << timer.elapsed_time() << "s\n";
 }
 
-void FluidSimulation::draw_box(const mat4& vp_matrix, const Color& color) {
-    line_mesh_shader.use();
-    line_mesh_shader.set_uniform("u_color", color);
-    line_mesh_shader.set_uniform("u_mvp", vp_matrix * box.get_global_model_matrix());
-
+void FluidSimulation::draw_bounding_volume(const mat4& vp_matrix, const Color& color) {
     float line_width;
-    glGetFloatv(GL_LINE_WIDTH, &line_width);
-    glLineWidth(5.0f);
-    wireframe_cube.draw();
-    glLineWidth(line_width);
+
+    switch(bound_vol->type()) {
+        case BoundingVolumeType::BoxAA:
+            line_mesh_shader.use();
+            line_mesh_shader.set_uniform("u_color", color);
+            line_mesh_shader.set_uniform("u_mvp", vp_matrix * bound_vol->get_model_matrix());
+
+            glGetFloatv(GL_LINE_WIDTH, &line_width);
+            glLineWidth(5.0f);
+            wireframe_cube.draw();
+            glLineWidth(line_width);
+
+            break;
+        case BoundingVolumeType::Sphere:
+            flat_shader.use();
+            flat_shader.set_uniform("u_mvp", vp_matrix * bound_vol->get_model_matrix());
+            flat_shader.set_uniform("u_color", vec4(color.r, color.g, color.b, 0.2f));
+            sphere_mesh.draw();
+            break;
+    }
 }
 
 void FluidSimulation::draw_imgui_window() {
@@ -248,26 +238,8 @@ void FluidSimulation::draw_imgui_window() {
     ImGui::DragFloat("bulk", &bulk);
 
     ImGui::NewLine();
-    ImGui::TextUnformatted("---- Box ----");
-    float step = 0.2f;
-
-    ImGui::TextUnformatted("Min:");
-    ImGui::SameLine();
-    ImGui::PushItemWidth(50.0f);
-    ImGui::DragFloat("##min x", &box.min_point.x, step, -INFINITY_F, box.max_point.x - step);
-    ImGui::SameLine();
-    ImGui::DragFloat("##min y", &box.min_point.y, step, -INFINITY_F, box.max_point.y - step);
-    ImGui::SameLine();
-    ImGui::DragFloat("##min z", &box.min_point.z, step, -INFINITY_F, box.max_point.z - step);
-
-    ImGui::TextUnformatted("Max:");
-    ImGui::SameLine();
-    ImGui::DragFloat("##max x", &box.max_point.x, step, box.min_point.x + step, INFINITY_F);
-    ImGui::SameLine();
-    ImGui::DragFloat("##max y", &box.max_point.y, step, box.min_point.y + step, INFINITY_F);
-    ImGui::SameLine();
-    ImGui::DragFloat("##max z", &box.max_point.z, step, box.min_point.z + step, INFINITY_F);
-    ImGui::PopItemWidth();
+    ImGui::TextUnformatted("---- Bounding Volume ----");
+    bound_vol->add_imgui_fields();
 
     ImGui::NewLine();
     ImGui::DragFloat("Restitution", &restitution);

@@ -5,7 +5,8 @@
 
 #include "utility/Timer.hpp"
 
-Timer::Timer() : start_time(std::chrono::system_clock::now()), total_elapsed_time(0.0f), b_is_paused(false) {}
+Timer::Timer() : start_time(std::chrono::system_clock::now()), total_elapsed_time(0.0f), b_is_paused(false) {
+}
 
 float Timer::elapsed_time() const {
     if(b_is_paused) {
@@ -36,6 +37,6 @@ void Timer::reset() {
 
 float Timer::get_elapsed_time_from_start() const {
     std::chrono::duration<float> duration = std::chrono::high_resolution_clock::now() - start_time;
-    duration = std::chrono::round<std::chrono::milliseconds>(duration);
+    duration = std::chrono::round<std::chrono::nanoseconds>(duration);
     return duration.count();
 }
