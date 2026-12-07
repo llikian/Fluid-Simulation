@@ -16,12 +16,10 @@
 #include "imgui_internal.h"
 
 Application::Application()
-    : camera(Point(0.0f, 1.0f, 3.0f), Point(0.0f, 1.0f, 0.0f), PI_HALF_F, 0.1f, 1024.0f),
+    : camera(Point(0.0f, 1.0f, 1.0f), Point(0.0f, 0.5f, 0.0f), PI_HALF_F, 0.1f, 1024.0f),
       framebuffer(Context::window().get_width(), Context::window().get_height()),
       background_shader({ "shaders/vertex/position_only-no_mvp.vert", "shaders/fragment/background.frag" },
                         "background"),
-      lambert_shader({ "shaders/vertex/position_and_normal.vert", "shaders/fragment/lambert.frag" }, "lambert"),
-      line_mesh_shader({ "shaders/line_mesh/line_mesh.vert", "shaders/line_mesh/line_mesh.frag" }, "line mesh"),
       sky_color_low(0.0f, 0.105f, 0.191f),
       sky_color_high(0.123f, 0.285f, 0.583f) {
     /* ---- Event Handler ---- */
@@ -35,6 +33,11 @@ Application::Application()
     event_handler.bind_key(GLFW_KEY_D, true, [this] { camera.move_around(MovementDirection::RIGHT); });
     event_handler.bind_key(GLFW_KEY_SPACE, true, [this] { camera.move_around(MovementDirection::UPWARD); });
     event_handler.bind_key(GLFW_KEY_C, true, [this] { camera.move_around(MovementDirection::DOWNWARD); });
+
+    event_handler.bind_key(GLFW_KEY_LEFT, true, [] {});
+    event_handler.bind_key(GLFW_KEY_RIGHT, true, [] {});
+    event_handler.bind_key(GLFW_KEY_UP, true, [] {});
+    event_handler.bind_key(GLFW_KEY_DOWN, true, [] {});
 
     event_handler.add_event_listener(CURSOR_POSITION_EVENT, [this] {
         EventHandler& event_handler = Context::event_handler();
@@ -57,9 +60,6 @@ Application::Application()
     // glfwSwapInterval(0); // disable vsync
 
     create_screen_mesh(screen_mesh);
-    create_sphere_mesh(sphere, 4, 8);
-    create_icosphere_mesh(icosphere, 0);
-    create_wireframe_cube_mesh(wireframe_cube);
 }
 
 Application::~Application() {
@@ -84,6 +84,7 @@ void Application::run() {
         vp_matrix = camera.get_view_projection_matrix();
 
         draw_imgui_windows();
+        fluid_sim.draw_imgui_window();
         draw_imgui_main_window(); // last so the main window is focused on startup
 
         ImGui::Render();
@@ -93,13 +94,9 @@ void Application::run() {
 }
 
 void Application::draw() {
-    lambert_shader.use();
-    lambert_shader.set_uniform("u_light.position", Point(0.0f, 10.0f, 0.0f));
-    lambert_shader.set_uniform("u_light.color", Color(1.0f));
-
     fluid_sim.update();
-    fluid_sim.draw(lambert_shader, vp_matrix, icosphere);
-    fluid_sim.draw_box(line_mesh_shader, vp_matrix, wireframe_cube, Color(1.0f, 0.0f, 0.0f));
+    fluid_sim.draw(vp_matrix);
+    fluid_sim.draw_box(vp_matrix, Color(1.0f, 0.0f, 0.0f));
 }
 
 void Application::draw_imgui_main_window() {
@@ -189,6 +186,7 @@ void Application::handle_dockspace() const {
 
         ImGui::DockBuilderDockWindow("Main", dockspace_id);
 
+        ImGui::DockBuilderDockWindow("Fluid Simulation", id_left);
         ImGui::DockBuilderDockWindow("Environment", id_left);
         ImGui::DockBuilderDockWindow("Camera", id_left);
 

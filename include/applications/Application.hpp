@@ -54,8 +54,6 @@ private:
     mat4 vp_matrix;
 
     Shader background_shader;
-    Shader lambert_shader;
-    Shader line_mesh_shader;
 
     Color sky_color_low;
     Color sky_color_high;
@@ -63,7 +61,4 @@ private:
     FluidSimulation fluid_sim;
 
     Mesh screen_mesh;
-    Mesh sphere;
-    Mesh icosphere;
-    Mesh wireframe_cube;
 };

@@ -63,6 +63,16 @@ public:
 
     void add_event_listener(EventType event_type, Callback&& callback) { callbacks[event_type].push_back(callback); }
 
+    bool is_key_down(int key) const {
+        auto ite = repeatable_keys.find(key);
+
+        if(ite != repeatable_keys.end()) {
+            return ite->second;
+        }
+
+        return false;
+    }
+
 private:
     void handle_window_size_event(int width, int height);
     void handle_framebuffer_size_event(int width, int height);

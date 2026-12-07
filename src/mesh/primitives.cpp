@@ -358,7 +358,7 @@ void create_icosphere_mesh(Mesh& mesh, unsigned int subdivisions) {
                                     vertices[face[1]],
                                     vertices[face[2]],
                                     vertices[face[3]],
-                                    vertices[face[3]]));
+                                    vertices[face[4]]));
 
         unsigned int index = vertices.size() - 1;
 
