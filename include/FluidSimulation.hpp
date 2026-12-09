@@ -40,7 +40,7 @@ public:
         dt = 0.01f;
         gravity = Vector(0.0f, -9.8f, 0.0f);
 
-        particle_radius = 0.01f;
+        particle_radius = 0.025f;
         particle_spacing = 0.01f;
 
         h = 0.15f;

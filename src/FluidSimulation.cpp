@@ -45,7 +45,7 @@ void FluidSimulation::init() {
     for(std::size_t i = 0; i < x_count; ++i) {
         for(std::size_t j = 0; j < y_count; ++j) {
             for(std::size_t k = 0; k < z_count; ++k) {
-                particles[index] = Particle(corner + (2.0f * particle_radius + particle_spacing) * Vector(i, j, k));
+                particles[index] = Particle(corner + (2.0f * particle_radius + particle_spacing) * Vector(i, j + 1, k));
                 ++index;
             }
         }
@@ -88,6 +88,7 @@ void FluidSimulation::update() {
     compute_shader.set_uniform("u_frames", frames);
     compute_shader.set_uniform("u_viscosity", viscosity);
     compute_shader.set_uniform("u_dt", dt);
+    compute_shader.set_uniform("u_particle_radius", particle_radius);
     compute_shader.set_uniform("u_h", h);
     compute_shader.set_uniform("u_rho0", rho0);
     compute_shader.set_uniform("u_bulk", bulk);

@@ -13,7 +13,7 @@ struct Particle {
     float pad2;
 };
 
-layout(local_size_x = 256) in;
+layout(local_size_x = 128) in;
 
 layout(std430, binding = 0) buffer ParticleBuffer {
     Particle particles[];
@@ -24,6 +24,7 @@ uniform uint u_frames;
 uniform uint u_pass;
 uniform float u_viscosity;
 uniform float u_dt;
+uniform float u_particle_radius;
 uniform float u_h;
 uniform float u_rho0;
 uniform float u_bulk;
@@ -76,13 +77,27 @@ void compute_force(uint i) {
         if (h2 - r2 > 0.0f && r2 > 0.0f) {
             float q = sqrt(r2) / u_h;
             float a = (1.0f - q) * one_over_pi_h4 * particles[j].mass / particles[j].density;
-            float b = 15.0f * u_bulk * (rho_i + particles[j].density - 2.0f * u_rho0) * (1.0f - q) / q;
+            float pressure = max(rho_i + particles[j].density - 2.0f * u_rho0, 0.0f);
+            float b = 15.0f * u_bulk * pressure * (1.0f - q) / q;
             force += a * (b * r - 40.0f * u_viscosity * (vel_i - particles[j].vel));
         }
     }
 
     particles[i].force = force / rho_i;
     particles[i].acceleration = particles[i].force + u_gravity + u_interaction;
+}
+
+void bounce(inout vec3 v, int k) {
+    float vn = v[k];
+    vec3 vt = v;
+    vt[k] = 0.0f;
+    float speed = length(vt);
+    if (speed > 0.0f) {
+        float drop = u_friction_wall * (1.0f + u_restitution) * abs(vn);
+        vt *= max(speed - drop, 0.0f) / speed;
+    }
+    vt[k] = -vn * u_restitution;
+    v = vt;
 }
 
 void integrate(uint i) {
@@ -98,18 +113,23 @@ void integrate(uint i) {
     }
 
     // Collisions
+    vec3 bmin = u_box_pmin + u_particle_radius;
+    vec3 bmax = u_box_pmax - u_particle_radius;
     for (int k = 0; k < 3; ++k) {
-        if ((p.pos[k] < u_box_pmin[k] && p.vel_half[k] < 0.0f) || (p.pos[k] > u_box_pmax[k] && p.vel_half[k] > 0.0f)) {
-            p.pos[k] = clamp(p.pos[k], u_box_pmin[k], u_box_pmax[k]);
-            p.vel[k] *= -u_restitution;
-            p.vel_half[k] *= -u_restitution;
+        float inward;
+        if (p.pos[k] < bmin[k]) {
+            p.pos[k] = bmin[k];
+            inward = 1.0f;
+        } else if (p.pos[k] > bmax[k]) {
+            p.pos[k] = bmax[k];
+            inward = -1.0f;
+        } else {
+            continue;
+        }
 
-            for (int t = 0; t < 3; ++t) {
-                if (t != k) {
-                    p.vel[t] *= u_friction_wall;
-                    p.vel_half[t] *= u_friction_wall;
-                }
-            }
+        if (p.vel_half[k] * inward < 0.0f) {
+            bounce(p.vel, k);
+            bounce(p.vel_half, k);
         }
     }
 
