@@ -10,6 +10,7 @@
 #include "maths/constants.hpp"
 #include "maths/transforms.hpp"
 #include "mesh/primitives.hpp"
+#include "utility/Timer.hpp"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
@@ -95,8 +96,8 @@ void Application::run() {
 
 void Application::draw() {
     fluid_sim.update();
-    fluid_sim.draw(vp_matrix);
-    fluid_sim.draw_box(vp_matrix, Color(1.0f, 0.0f, 0.0f));
+    fluid_sim.draw(camera.get_view_matrix(), camera.get_projection_matrix());
+    fluid_sim.draw_box(vp_matrix, Color(1.0f));
 }
 
 void Application::draw_imgui_main_window() {

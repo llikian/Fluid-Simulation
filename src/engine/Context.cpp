@@ -9,7 +9,9 @@
 #include "utility/ansi.hpp"
 
 void Context::init() {
-    if(_context == nullptr) { _context = new Context; }
+    if(_context == nullptr) {
+        _context = new Context;
+    }
 }
 
 Context::Context() : _window("Graphics Engine", 1920, 1080), _event_handler(_window) {

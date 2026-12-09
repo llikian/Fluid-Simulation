@@ -1,0 +1,132 @@
+#version 460 core
+
+struct Particle {
+    vec3 pos;
+    float mass;
+    vec3 vel;
+    float density;
+    vec3 vel_half;
+    float pad0;
+    vec3 force;
+    float pad1;
+    vec3 acceleration;
+    float pad2;
+};
+
+layout(local_size_x = 256) in;
+
+layout(std430, binding = 0) buffer ParticleBuffer {
+    Particle particles[];
+};
+
+uniform uint u_count;
+uniform uint u_frames;
+uniform uint u_pass;
+uniform float u_viscosity;
+uniform float u_dt;
+uniform float u_h;
+uniform float u_rho0;
+uniform float u_bulk;
+uniform float u_restitution;
+uniform float u_friction_wall;
+uniform vec3 u_gravity;
+uniform vec3 u_interaction;
+uniform vec3 u_box_pmin;
+uniform vec3 u_box_pmax;
+
+const float PI = 3.14159265358979f;
+
+void compute_density(uint i) {
+    float h2 = u_h * u_h;
+    float h4 = h2 * h2;
+    float four_over_pi_h2 = 4.0f / (PI * h2);
+    float four_over_pi_h4 = 4.0f / (PI * h4 * h4);
+
+    vec3 pos_i = particles[i].pos;
+    float density = particles[i].mass * four_over_pi_h2;
+
+    for (uint j = 0; j < u_count; ++j) {
+        if (j == i) {
+            continue;
+        }
+
+        vec3 r = pos_i - particles[j].pos;
+        float d = h2 - dot(r, r);
+        if (d > 0.0f) {
+            density += particles[j].mass * four_over_pi_h4 * d * d * d;
+        }
+    }
+
+    particles[i].density = density;
+}
+
+void compute_force(uint i) {
+    float h2 = u_h * u_h;
+    float one_over_pi_h4 = 1.0f / (PI * h2 * h2);
+
+    vec3 pos_i = particles[i].pos;
+    vec3 vel_i = particles[i].vel;
+    float rho_i = particles[i].density;
+    vec3 force = vec3(0.0f);
+
+    for (uint j = 0; j < u_count; ++j) {
+        vec3 r = pos_i - particles[j].pos;
+        float r2 = dot(r, r);
+
+        if (h2 - r2 > 0.0f && r2 > 0.0f) {
+            float q = sqrt(r2) / u_h;
+            float a = (1.0f - q) * one_over_pi_h4 * particles[j].mass / particles[j].density;
+            float b = 15.0f * u_bulk * (rho_i + particles[j].density - 2.0f * u_rho0) * (1.0f - q) / q;
+            force += a * (b * r - 40.0f * u_viscosity * (vel_i - particles[j].vel));
+        }
+    }
+
+    particles[i].force = force / rho_i;
+    particles[i].acceleration = particles[i].force + u_gravity + u_interaction;
+}
+
+void integrate(uint i) {
+    Particle p = particles[i];
+
+    // Leap-Frog
+    if (u_frames == 0u) {
+        p.vel_half = p.vel + 0.5f * u_dt * p.acceleration;
+    } else {
+        p.vel_half += u_dt * p.acceleration;
+        p.vel = p.vel_half + 0.5f * u_dt * p.acceleration;
+        p.pos += u_dt * p.vel_half;
+    }
+
+    // Collisions
+    for (int k = 0; k < 3; ++k) {
+        if ((p.pos[k] < u_box_pmin[k] && p.vel_half[k] < 0.0f) || (p.pos[k] > u_box_pmax[k] && p.vel_half[k] > 0.0f)) {
+            p.pos[k] = clamp(p.pos[k], u_box_pmin[k], u_box_pmax[k]);
+            p.vel[k] *= -u_restitution;
+            p.vel_half[k] *= -u_restitution;
+
+            for (int t = 0; t < 3; ++t) {
+                if (t != k) {
+                    p.vel[t] *= u_friction_wall;
+                    p.vel_half[t] *= u_friction_wall;
+                }
+            }
+        }
+    }
+
+    particles[i] = p;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= u_count) {
+        return;
+    }
+
+    if (u_pass == 0u) {
+        compute_density(i);
+    } else if (u_pass == 1u) {
+        compute_force(i);
+    } else {
+        integrate(i);
+    }
+}

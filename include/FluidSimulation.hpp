@@ -16,13 +16,13 @@ struct Particle {
 
     explicit Particle(const Point& pos) : pos(pos) {}
 
-    Point pos;
-    Vector vel;
-    Vector vel_half;
-    Vector force;
-    Vector acceleration;
-    float mass = 1.0f;
-    float density = 0.0f;
+    // clang-format off
+    Point pos;           float mass = 1.0f;
+    Vector vel;          float density = 0.0f;
+    Vector vel_half;     float pad0 = 0.0f;
+    Vector force;        float pad1 = 0.0f;
+    Vector acceleration; float pad2 = 0.0f;
+    // clang-format on
 };
 
 class FluidSimulation {
@@ -40,7 +40,7 @@ public:
         dt = 0.01f;
         gravity = Vector(0.0f, -9.8f, 0.0f);
 
-        particle_radius = 0.05f;
+        particle_radius = 0.01f;
         particle_spacing = 0.01f;
 
         h = 0.15f;
@@ -55,12 +55,10 @@ public:
     }
 
     void update();
-    void update_density();
-    void update_force();
-    void solve();
+    void normalize_masses();
     void handle_collisions();
 
-    void draw(const mat4& vp_matrix);
+    void draw(const mat4& view, const mat4& proj);
     void draw_box(const mat4& vp_matrix, const Color& color);
 
     void draw_imgui_window();
@@ -89,15 +87,16 @@ private:
     float friction_wall; ///< Atténuation tangentielle au contact du mur
 
     // Rendering
+    Shader compute_shader;
     Shader fluid_shader;
     Shader line_mesh_shader;
+    Shader fluid_points_shader;
 
     Mesh wireframe_cube;
 
     unsigned int VAO = 0;
-    unsigned int VBO = 0;
-    unsigned int EBO = 0;
     unsigned int buffer = 0;
-    std::vector<Point> mesh_data;
-    std::vector<unsigned int> mesh_indices;
+
+    float update_time = 0.0f;
+    float draw_time = 0.0f;
 };

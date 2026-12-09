@@ -19,6 +19,8 @@ set(LIBRARY_SOURCES
     lib/imgui/misc/cpp/imgui_stdlib.cpp
 
     lib/stb/stb_image.cpp
+
+    lib/imguizmo/src/ImGuizmo.cpp
 )
 
 set(SOURCES
@@ -82,6 +84,7 @@ set(INCLUDES
     lib/imgui/backends
     lib/imgui/misc/cpp
     lib/stb
+    lib/imguizmo/src
 )
 
 set(LIBRARIES
