@@ -127,14 +127,7 @@ void Application::draw_imgui_main_window() {
     background_shader.set_uniform("u_camera_up", camera.get_up_vector());
     background_shader.set_uniform("u_sky_color_low", sky_color_low);
     background_shader.set_uniform("u_sky_color_high", sky_color_high);
-
-    if(Context::event_handler().is_wireframe_enabled()) {
-        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-    }
-    screen_mesh.draw();
-    if(Context::event_handler().is_wireframe_enabled()) {
-        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-    }
+    draw_screen_mesh();
 
     draw();
 
@@ -144,6 +137,17 @@ void Application::draw_imgui_main_window() {
     ImGui::Image(framebuffer.get_texture_id(), avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
 
     ImGui::End();
+}
+
+void Application::draw_screen_mesh() {
+
+    if(Context::event_handler().is_wireframe_enabled()) {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    }
+    screen_mesh.draw();
+    if(Context::event_handler().is_wireframe_enabled()) {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    }
 }
 
 void Application::draw_imgui_windows() {

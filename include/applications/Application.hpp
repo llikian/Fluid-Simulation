@@ -38,6 +38,8 @@ private:
 
     void draw_imgui_main_window();
 
+    void draw_screen_mesh();
+
     /**
      * @brief Draws the imgui debug window.
      */
@@ -54,6 +56,7 @@ private:
     mat4 vp_matrix;
 
     Shader background_shader;
+    Shader blur_shader;
 
     Color sky_color_low;
     Color sky_color_high;
