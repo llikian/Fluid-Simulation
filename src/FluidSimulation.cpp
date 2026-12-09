@@ -154,6 +154,7 @@ void FluidSimulation::draw(const mat4& view, const mat4& proj) {
     fluid_points_shader.set_uniform("u_proj", proj);
     fluid_points_shader.set_uniform("u_color", Color(0.259, 0.561, 0.89));
     fluid_points_shader.set_uniform("u_radius", particle_radius);
+    fluid_points_shader.set_uniform("u_light_dir", Vector(1.0f, 1.0f, 1.0f));
 
     static int gl_viewport_params[4];
     glGetIntegerv(GL_VIEWPORT, gl_viewport_params);
