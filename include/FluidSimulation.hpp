@@ -52,13 +52,23 @@ public:
 
         restitution = 0.1f;
         friction_wall = 0.95f;
+
+        float3 box_size = box.max_point - box.min_point;
+        Point box_center = box.get_center();
+        // sphere_pos = Point(box_center.x, box.min_point.y + 0.5f, box_center.z);
+        // sphere_pos = box_center;
+        // sphere_radius = std::max(0.0f, std::min({ box_size.x, box_size.y, box_size.z }) / 2.0f - 2.0f *
+        // particle_radius);
+
+        sphere_pos = Point(box_center.x, 1.0f, box_center.z);
+        sphere_radius = 0.5f;
     }
 
     void update();
     void normalize_masses();
     void handle_collisions();
 
-    void draw(const mat4& view, const mat4& proj);
+    void draw(const mat4& vp_matrix, const mat4& view, const mat4& proj);
     void draw_box(const mat4& vp_matrix, const Color& color);
 
     void draw_imgui_window();
@@ -91,12 +101,17 @@ private:
     Shader fluid_shader;
     Shader line_mesh_shader;
     Shader fluid_points_shader;
+    Shader lambert_shader;
 
     Mesh wireframe_cube;
+    Mesh sphere_mesh;
 
     unsigned int VAO = 0;
     unsigned int buffer = 0;
 
     float update_time = 0.0f;
     float draw_time = 0.0f;
+
+    Point sphere_pos;
+    float sphere_radius;
 };

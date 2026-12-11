@@ -16,11 +16,13 @@ FluidSimulation::FluidSimulation()
     : compute_shader({ "shaders/fluid/fluid.comp" }, "compute fluid"),
       fluid_shader({ "shaders/fluid/fluid.vert", "shaders/fluid/fluid.frag" }, "fluid"),
       line_mesh_shader({ "shaders/line_mesh/line_mesh.vert", "shaders/line_mesh/line_mesh.frag" }, "line mesh"),
-      fluid_points_shader({ "shaders/fluid/fluid-points.vert", "shaders/fluid/fluid-points.frag" }, "fluid points") {
+      fluid_points_shader({ "shaders/fluid/fluid-points.vert", "shaders/fluid/fluid-points.frag" }, "fluid points"),
+      lambert_shader({ "shaders/vertex/position_and_normal.vert", "shaders/fragment/lambert.frag" }, "lambert") {
     set_defaults();
     init();
 
     create_wireframe_cube_mesh(wireframe_cube);
+    create_icosphere_mesh(sphere_mesh, 3);
 }
 
 FluidSimulation::~FluidSimulation() {
@@ -83,6 +85,8 @@ void FluidSimulation::update() {
         interaction.y -= step;
     }
 
+    sphere_pos.y = 1.0f - std::sin(Context::event_handler().get_time());
+
     compute_shader.use();
     compute_shader.set_uniform("u_count", static_cast<unsigned int>(particles.size()));
     compute_shader.set_uniform("u_frames", frames);
@@ -98,6 +102,8 @@ void FluidSimulation::update() {
     compute_shader.set_uniform("u_interaction", interaction);
     compute_shader.set_uniform("u_box_pmin", box.min_point);
     compute_shader.set_uniform("u_box_pmax", box.max_point);
+    compute_shader.set_uniform("u_sphere_center", sphere_pos);
+    compute_shader.set_uniform("u_sphere_radius", sphere_radius);
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffer);
 
@@ -147,8 +153,18 @@ void FluidSimulation::normalize_masses() {
     }
 }
 
-void FluidSimulation::draw(const mat4& view, const mat4& proj) {
+void FluidSimulation::draw(const mat4& vp_matrix, const mat4& view, const mat4& proj) {
     Timer timer;
+
+    Point light_position(1.0f, 10.0f, 1.0f);
+
+    lambert_shader.use();
+    mat4 model = translate(sphere_pos.as_vector()) * scale(sphere_radius);
+    lambert_shader.set_uniform("u_mvp", vp_matrix * model);
+    lambert_shader.set_uniform("u_model", model);
+    lambert_shader.set_uniform("u_color", Color(1.0f));
+    lambert_shader.set_uniform("u_light_pos", light_position);
+    sphere_mesh.draw();
 
     fluid_points_shader.use();
     fluid_points_shader.set_uniform("u_view", view);
@@ -225,6 +241,10 @@ void FluidSimulation::draw_imgui_window() {
     ImGui::NewLine();
     ImGui::DragFloat("Restitution", &restitution);
     ImGui::DragFloat("Friction_wall", &friction_wall);
+
+    ImGui::NewLine();
+    ImGui::DragFloat3("Sphere Center", &sphere_pos.x, 0.1f);
+    ImGui::DragFloat("Sphere Radius", &sphere_radius, 0.1f, 0.0f, 1.0f);
 
     ImGui::NewLine();
     if(ImGui::Button("Reset Simulation")) {

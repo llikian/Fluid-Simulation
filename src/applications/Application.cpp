@@ -96,7 +96,7 @@ void Application::run() {
 
 void Application::draw() {
     fluid_sim.update();
-    fluid_sim.draw(camera.get_view_matrix(), camera.get_projection_matrix());
+    fluid_sim.draw(vp_matrix, camera.get_view_matrix(), camera.get_projection_matrix());
     fluid_sim.draw_box(vp_matrix, Color(1.0f));
 }
 

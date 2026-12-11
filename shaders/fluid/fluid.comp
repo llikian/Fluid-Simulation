@@ -34,6 +34,8 @@ uniform vec3 u_gravity;
 uniform vec3 u_interaction;
 uniform vec3 u_box_pmin;
 uniform vec3 u_box_pmax;
+uniform vec3 u_sphere_center;
+uniform float u_sphere_radius;
 
 const float PI = 3.14159265358979f;
 
@@ -100,6 +102,21 @@ void bounce(inout vec3 v, int k) {
     v = vt;
 }
 
+void collide(inout vec3 v, vec3 normal) {
+    float vn = dot(v, normal);
+    if (vn >= 0.0f) {
+        return;
+    }
+
+    vec3 vt = v - vn * normal;
+    float speed = length(vt);
+    if (speed > 0.0f) {
+        float drop = u_friction_wall * (1.0f + u_restitution) * (-vn);
+        vt *= max(speed - drop, 0.0f) / speed;
+    }
+    v = vt - vn * u_restitution * normal;
+}
+
 void integrate(uint i) {
     Particle p = particles[i];
 
@@ -112,11 +129,28 @@ void integrate(uint i) {
         p.pos += u_dt * p.vel_half;
     }
 
-    // Collisions
+    // Sphere Collisions
+    if (u_sphere_radius > 0.0f) {
+        vec3 normal = p.pos - u_sphere_center;
+        float d = length(p.pos - u_sphere_center);
+        normal /= d;
+        d -= u_sphere_radius + u_particle_radius;
+
+        if (d < 0.0f) {
+            p.pos -= d * normal;
+            if (dot(p.vel_half, normal) < 0.0f) {
+                collide(p.vel, normal);
+                collide(p.vel_half, normal);
+            }
+        }
+    }
+
+    // Box Collisions
     vec3 bmin = u_box_pmin + u_particle_radius;
     vec3 bmax = u_box_pmax - u_particle_radius;
     for (int k = 0; k < 3; ++k) {
         float inward;
+
         if (p.pos[k] < bmin[k]) {
             p.pos[k] = bmin[k];
             inward = 1.0f;
