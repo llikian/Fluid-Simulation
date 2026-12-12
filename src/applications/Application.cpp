@@ -21,8 +21,8 @@ Application::Application()
       framebuffer(Context::window().get_width(), Context::window().get_height()),
       background_shader({ "shaders/vertex/position_only-no_mvp.vert", "shaders/fragment/background.frag" },
                         "background"),
-      sky_color_low(0.0f, 0.105f, 0.191f),
-      sky_color_high(0.123f, 0.285f, 0.583f) {
+      sky_color_low(0.0f, 0.0f, 0.0f),
+      sky_color_high(0.5f, 0.5f, 0.5f) {
     /* ---- Event Handler ---- */
     EventHandler& event_handler = Context::event_handler();
 

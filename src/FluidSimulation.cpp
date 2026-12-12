@@ -9,6 +9,7 @@
 #include "engine/Context.hpp"
 #include "maths/transforms.hpp"
 #include "mesh/primitives.hpp"
+#include "utility/Random.hpp"
 #include "utility/Timer.hpp"
 #include "imgui.h"
 
@@ -23,6 +24,8 @@ FluidSimulation::FluidSimulation()
 
     create_wireframe_cube_mesh(wireframe_cube);
     create_icosphere_mesh(sphere_mesh, 3);
+    create_quad_mesh(plane_mesh, Point(1.0f, 0.0f, -1.0f), Point(-1.0f, 0.0f, -1.0f), Point(-1.0f, 0.0f, 1.0f));
+    create_cube_mesh(cube_mesh);
 }
 
 FluidSimulation::~FluidSimulation() {
@@ -89,7 +92,7 @@ void FluidSimulation::update() {
 
     compute_shader.use();
     compute_shader.set_uniform("u_count", static_cast<unsigned int>(particles.size()));
-    compute_shader.set_uniform("u_frames", frames);
+    // compute_shader.set_uniform("u_frames", frames);
     compute_shader.set_uniform("u_viscosity", viscosity);
     compute_shader.set_uniform("u_dt", dt);
     compute_shader.set_uniform("u_particle_radius", particle_radius);
@@ -107,7 +110,7 @@ void FluidSimulation::update() {
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffer);
 
-    const GLuint groups = (particles.size() + 127) / 128;
+    unsigned int groups = (particles.size() + 127) / 128;
     for(unsigned int pass = 0; pass < 3; ++pass) {
         compute_shader.set_uniform("u_pass", pass);
         glDispatchCompute(groups, 1, 1);
@@ -130,13 +133,7 @@ void FluidSimulation::normalize_masses() {
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, buffer);
     glDispatchCompute((particles.size() + 127) / 128, 1, 1);
     glMemoryBarrier(GL_BUFFER_UPDATE_BARRIER_BIT);
-
-    GLuint staging = 0;
-    glCreateBuffers(1, &staging);
-    glNamedBufferData(staging, byte_size, nullptr, GL_STREAM_READ);
-    glCopyNamedBufferSubData(buffer, staging, 0, 0, byte_size);
-    glGetNamedBufferSubData(staging, 0, byte_size, particles.data());
-    glDeleteBuffers(1, &staging);
+    glGetNamedBufferSubData(buffer, 0, byte_size, particles.data());
 
     double rhos = 0.0, rho2s = 0.0;
     for(const Particle& p : particles) {
@@ -159,19 +156,18 @@ void FluidSimulation::draw(const mat4& vp_matrix, const mat4& view, const mat4& 
     Point light_position(1.0f, 10.0f, 1.0f);
 
     lambert_shader.use();
-    mat4 model = translate(sphere_pos.as_vector()) * scale(sphere_radius);
-    lambert_shader.set_uniform("u_mvp", vp_matrix * model);
-    lambert_shader.set_uniform("u_model", model);
-    lambert_shader.set_uniform("u_color", Color(1.0f));
     lambert_shader.set_uniform("u_light_pos", light_position);
+
+    lambert_shader.set_uniform("u_color", Color(1.0f));
+    update_mvp_and_model_uniforms(lambert_shader, vp_matrix, translate(sphere_pos.as_vector()) * scale(sphere_radius));
     sphere_mesh.draw();
 
     fluid_points_shader.use();
     fluid_points_shader.set_uniform("u_view", view);
     fluid_points_shader.set_uniform("u_proj", proj);
-    fluid_points_shader.set_uniform("u_color", Color(0.259, 0.561, 0.89));
+    fluid_points_shader.set_uniform("u_color", particles_color);
     fluid_points_shader.set_uniform("u_radius", particle_radius);
-    fluid_points_shader.set_uniform("u_light_dir", Vector(1.0f, 1.0f, 1.0f));
+    fluid_points_shader.set_uniform("u_light_pos", light_position);
 
     static int gl_viewport_params[4];
     glGetIntegerv(GL_VIEWPORT, gl_viewport_params);
@@ -199,8 +195,8 @@ void FluidSimulation::draw_imgui_window() {
     ImGui::Begin("Fluid Simulation");
 
     ImGui::Text("Frames: %u", frames);
-    ImGui::Text("Draw Time: %.6fs", draw_time);
-    ImGui::Text("Update Time: %.6fs", update_time);
+    ImGui::Text("Draw Time: %.6fms", 1000.0f * draw_time);
+    ImGui::Text("Update Time: %.6fms", 1000.0f * update_time);
 
     ImGui::NewLine();
     ImGui::DragFloat("Viscosity", &viscosity);
@@ -208,6 +204,7 @@ void FluidSimulation::draw_imgui_window() {
     ImGui::DragFloat3("Gravity", &gravity.x);
 
     ImGui::NewLine();
+    ImGui::ColorEdit3("Particles color", &particles_color.r);
     ImGui::DragFloat("Particle Radius", &particle_radius);
     ImGui::DragFloat("Particle Spacing", &particle_spacing);
 

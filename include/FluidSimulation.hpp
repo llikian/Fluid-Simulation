@@ -11,6 +11,11 @@
 #include "maths/constants.hpp"
 #include "mesh/Mesh.hpp"
 
+inline void update_mvp_and_model_uniforms(const Shader& shader, const mat4& vp_matrix, const mat4& model) {
+    shader.set_uniform("u_mvp", vp_matrix * model);
+    shader.set_uniform("u_model", model);
+}
+
 struct Particle {
     Particle() = default;
 
@@ -40,6 +45,7 @@ public:
         dt = 0.01f;
         gravity = Vector(0.0f, -9.8f, 0.0f);
 
+        particles_color = Color(0.259f, 0.561f, 0.89f);
         particle_radius = 0.025f;
         particle_spacing = 0.01f;
 
@@ -53,20 +59,13 @@ public:
         restitution = 0.1f;
         friction_wall = 0.95f;
 
-        float3 box_size = box.max_point - box.min_point;
         Point box_center = box.get_center();
-        // sphere_pos = Point(box_center.x, box.min_point.y + 0.5f, box_center.z);
-        // sphere_pos = box_center;
-        // sphere_radius = std::max(0.0f, std::min({ box_size.x, box_size.y, box_size.z }) / 2.0f - 2.0f *
-        // particle_radius);
-
-        sphere_pos = Point(box_center.x, 1.0f, box_center.z);
+        sphere_pos = Point(box_center.x, box_center.y + 1.0f, box_center.z);
         sphere_radius = 0.5f;
     }
 
     void update();
     void normalize_masses();
-    void handle_collisions();
 
     void draw(const mat4& vp_matrix, const mat4& view, const mat4& proj);
     void draw_box(const mat4& vp_matrix, const Color& color);
@@ -84,6 +83,7 @@ private:
     float dt;
     Vector gravity;
 
+    Color particles_color;
     float particle_radius;
     float particle_spacing;
 
@@ -96,6 +96,9 @@ private:
     float restitution;   ///< Coefficient de rebond [0=mou, 1=élastique]
     float friction_wall; ///< Atténuation tangentielle au contact du mur
 
+    Point sphere_pos;
+    float sphere_radius;
+
     // Rendering
     Shader compute_shader;
     Shader fluid_shader;
@@ -105,13 +108,12 @@ private:
 
     Mesh wireframe_cube;
     Mesh sphere_mesh;
+    Mesh plane_mesh;
+    Mesh cube_mesh;
 
     unsigned int VAO = 0;
     unsigned int buffer = 0;
 
     float update_time = 0.0f;
     float draw_time = 0.0f;
-
-    Point sphere_pos;
-    float sphere_radius;
 };

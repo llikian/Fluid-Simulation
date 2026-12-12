@@ -20,7 +20,6 @@ layout(std430, binding = 0) buffer ParticleBuffer {
 };
 
 uniform uint u_count;
-uniform uint u_frames;
 uniform uint u_pass;
 uniform float u_viscosity;
 uniform float u_dt;
@@ -79,8 +78,7 @@ void compute_force(uint i) {
         if (h2 - r2 > 0.0f && r2 > 0.0f) {
             float q = sqrt(r2) / u_h;
             float a = (1.0f - q) * one_over_pi_h4 * particles[j].mass / particles[j].density;
-            float pressure = max(rho_i + particles[j].density - 2.0f * u_rho0, 0.0f);
-            float b = 15.0f * u_bulk * pressure * (1.0f - q) / q;
+            float b = 15.0f * u_bulk * max(rho_i + particles[j].density - 2.0f * u_rho0, 0.0f) * (1.0f - q) / q;
             force += a * (b * r - 40.0f * u_viscosity * (vel_i - particles[j].vel));
         }
     }
@@ -89,45 +87,13 @@ void compute_force(uint i) {
     particles[i].acceleration = particles[i].force + u_gravity + u_interaction;
 }
 
-void bounce(inout vec3 v, int k) {
-    float vn = v[k];
-    vec3 vt = v;
-    vt[k] = 0.0f;
-    float speed = length(vt);
-    if (speed > 0.0f) {
-        float drop = u_friction_wall * (1.0f + u_restitution) * abs(vn);
-        vt *= max(speed - drop, 0.0f) / speed;
-    }
-    vt[k] = -vn * u_restitution;
-    v = vt;
-}
-
-void collide(inout vec3 v, vec3 normal) {
-    float vn = dot(v, normal);
-    if (vn >= 0.0f) {
-        return;
-    }
-
-    vec3 vt = v - vn * normal;
-    float speed = length(vt);
-    if (speed > 0.0f) {
-        float drop = u_friction_wall * (1.0f + u_restitution) * (-vn);
-        vt *= max(speed - drop, 0.0f) / speed;
-    }
-    v = vt - vn * u_restitution * normal;
-}
-
 void integrate(uint i) {
     Particle p = particles[i];
 
     // Leap-Frog
-    if (u_frames == 0u) {
-        p.vel_half = p.vel + 0.5f * u_dt * p.acceleration;
-    } else {
-        p.vel_half += u_dt * p.acceleration;
-        p.vel = p.vel_half + 0.5f * u_dt * p.acceleration;
-        p.pos += u_dt * p.vel_half;
-    }
+    p.vel += u_dt * p.acceleration;
+    p.vel_half = p.vel + 0.5f * u_dt * p.acceleration;
+    p.pos += u_dt * p.vel_half;
 
     // Sphere Collisions
     if (u_sphere_radius > 0.0f) {
@@ -138,9 +104,16 @@ void integrate(uint i) {
 
         if (d < 0.0f) {
             p.pos -= d * normal;
-            if (dot(p.vel_half, normal) < 0.0f) {
-                collide(p.vel, normal);
-                collide(p.vel_half, normal);
+            if (dot(p.vel, normal) < 0.0f) {
+                float vn = dot(p.vel, normal);
+                if (vn < 0.0f) {
+                    vec3 vt = p.vel - vn * normal;
+                    float speed = length(vt);
+                    if (speed > 0.0f) {
+                        vt *= max(speed - u_friction_wall * (1.0f + u_restitution) * (-vn), 0.0f) / speed;
+                    }
+                    p.vel = vt - vn * u_restitution * normal;
+                }
             }
         }
     }
@@ -161,9 +134,16 @@ void integrate(uint i) {
             continue;
         }
 
-        if (p.vel_half[k] * inward < 0.0f) {
-            bounce(p.vel, k);
-            bounce(p.vel_half, k);
+        if (p.vel[k] * inward < 0.0f) {
+            float vn = p.vel[k];
+            vec3 vt = p.vel;
+            vt[k] = 0.0f;
+            float speed = length(vt);
+            if (speed > 0.0f) {
+                vt *= max(speed - u_friction_wall * (1.0f + u_restitution) * abs(vn), 0.0f) / speed;
+            }
+            vt[k] = -vn * u_restitution;
+            p.vel = vt;
         }
     }
 
